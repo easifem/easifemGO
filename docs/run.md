@@ -46,10 +46,18 @@ easifem run Initiate_test_1.F90 --rebuild
 - `--cache-clean` and `--rebuild` affect only this program's build directory.
   They do not rebuild the installed EASIFEM libraries.
 - The selected environment (`--env`, else `envName`) decides which installed
-  libraries are used. CMake, the build and the program run with that
-  environment's library directories prepended to `LD_LIBRARY_PATH`
-  (`DYLD_LIBRARY_PATH` on macOS), so the libraries exported by the shell from
-  `easifemvar.fish` cannot override them and no shell reload is needed.
+  libraries are used. The program runs with that environment's library
+  directories prepended to `LD_LIBRARY_PATH` (`DYLD_LIBRARY_PATH` on macOS),
+  so the libraries exported by the shell from `easifemvar.fish` cannot
+  override them and no shell reload is needed. CMake and the build get the
+  same setting except on macOS, where they do not need it and it slows every
+  compiler process.
+- CMake configuration is skipped when the generated `CMakeLists.txt`, the
+  CMake arguments and the environment are the same as in the last successful
+  configuration, recorded in `<BuildDir>/.easifem-configure`. The build step
+  always runs, so edited sources are recompiled, and it configures again by
+  itself if a CMake file of an installed library changed. Use `--cache-clean`
+  after changes `run` cannot see, such as a compiler upgraded in place.
 - `run` records the environment and its install prefixes in
   `<BuildDir>/.easifem-env`. When they differ from the previous configuration
   (or the file is missing from an already configured build directory), CMake
