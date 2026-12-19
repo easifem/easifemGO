@@ -688,9 +688,19 @@ func readCache() error {
 	return err
 }
 
-// Build in memory cache
+// Build in memory cache. Packages are visited in name order: Go randomizes map
+// iteration, and the order of these lists decides which install prefix CMake
+// and the dynamic loader search first. It is also part of the environment
+// stamp of easifem run, so a changing order would force a reconfiguration.
 func buildCache() {
-	for _, pkg := range easifem_pkgs {
+	names := make([]string, 0, len(easifem_pkgs))
+	for name := range easifem_pkgs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		pkg := easifem_pkgs[name]
 		if pkg.IsActive {
 			easifem_cache.INSTALL_DIRS = append(easifem_cache.INSTALL_DIRS, pkg.InstallDir)
 

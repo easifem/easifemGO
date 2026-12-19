@@ -78,3 +78,34 @@ func TestWriteEnvStampMissingDirectory(t *testing.T) {
 		t.Fatal("expected an error for a missing build directory")
 	}
 }
+
+func TestBuildCacheOrderIsStable(t *testing.T) {
+	oldPkgs, oldCache := easifem_pkgs, easifem_cache
+	t.Cleanup(func() { easifem_pkgs, easifem_cache = oldPkgs, oldCache })
+
+	easifem_pkgs = map[string]*Pkg{
+		"inactive": {InstallDir: "/i/inactive"},
+	}
+	var wantDirs, wantLibs []string
+	for _, name := range []string{"arpack", "base", "baseRelease", "classes", "fftw", "lis", "sdof", "tomlf"} {
+		dir := "/i/" + name
+		easifem_pkgs[name] = &Pkg{
+			IsActive: true, InstallDir: dir,
+			CmakePrefixPath: []string{dir + "/extra"},
+			LdLibraryPath:   []string{dir + "/extra/lib"},
+		}
+		wantDirs = append(wantDirs, dir, dir+"/extra")
+		wantLibs = append(wantLibs, dir+"/lib", dir+"/extra/lib")
+	}
+	// Map iteration order is random, so one pass could succeed by chance.
+	for i := 0; i < 20; i++ {
+		easifem_cache = Cache{}
+		buildCache()
+		if got := easifem_cache.INSTALL_DIRS; strings.Join(got, "|") != strings.Join(wantDirs, "|") {
+			t.Fatalf("pass %d: INSTALL_DIRS = %q, want %q", i, got, wantDirs)
+		}
+		if got := easifem_cache.LD_LIBRARY_PATH; strings.Join(got, "|") != strings.Join(wantLibs, "|") {
+			t.Fatalf("pass %d: LD_LIBRARY_PATH = %q, want %q", i, got, wantLibs)
+		}
+	}
+}
