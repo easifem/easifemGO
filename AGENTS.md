@@ -72,8 +72,9 @@ Test-runner invariants (do not break without discussing it first):
 
 - Discover sorted `*_test_*.F90`/`.f90` programs; an empty selection is an
   error.
-- Run sequentially, with the example directory as the runtime working
-  directory.
+- Run one program at a time by default and at most N with `--parallel N`, with
+  the example directory as the runtime working directory. Keep summary and JSON
+  results in sorted order; independence of parallel tests is up to the user.
 - Build in isolated directories; never overwrite a source `CMakeLists.txt` or
   rebuild installed libraries from `easifem test`.
 - Parse checks only from execution output. A process failure overrides prior

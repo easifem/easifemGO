@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
@@ -119,7 +120,12 @@ func runWithFlags(filename, pwd string, changed func(string) bool) error {
 		cargs = append(cargs, "-DCMAKE_Fortran_COMPILER:FILEPATH="+compiler)
 	}
 
+	// Configuring repeats slow checks (MPI, OpenMP), so it is skipped when it
+	// would repeat the last successful one. The build step always runs: it
+	// detects edited sources and changed CMake input files by itself.
+	recipe := configureStamp(cargs, strings.Join(cmake, ""))
 	stamp := envStamp(easifem_current_env_name, easifem_cache.INSTALL_DIRS)
+	configure := true
 	if runner.CacheClean {
 		cargs = append(cargs, "--fresh")
 	} else if envStampChanged(runner.BuildDir, stamp) {
@@ -127,15 +133,28 @@ func runWithFlags(filename, pwd string, changed func(string) bool) error {
 		log.Printf("environment changed to %q: reconfiguring %s from scratch",
 			easifem_current_env_name, runner.BuildDir)
 		cargs = append(cargs, "--fresh")
+	} else if configureUpToDate(runner.BuildDir, recipe) {
+		configure = false
 	}
 
-	log.Println("running cmd: ", cargs)
-	err = runRunCmd(cargs, true)
-	if err != nil {
-		return fmt.Errorf("run() | error = %w", err)
-	}
-	if err = writeEnvStamp(runner.BuildDir, stamp); err != nil {
-		return fmt.Errorf("run() | error = %w", err)
+	if configure {
+		// A failed configuration may leave a modified cache, so the old stamp
+		// must not survive it.
+		if err = removeConfigureStamp(runner.BuildDir); err != nil {
+			return fmt.Errorf("run() | error = %w", err)
+		}
+		log.Println("running cmd: ", cargs)
+		if err = runRunCmd(cargs, true); err != nil {
+			return fmt.Errorf("run() | error = %w", err)
+		}
+		if err = writeEnvStamp(runner.BuildDir, stamp); err != nil {
+			return fmt.Errorf("run() | error = %w", err)
+		}
+		if err = writeConfigureStamp(runner.BuildDir, recipe); err != nil {
+			return fmt.Errorf("run() | error = %w", err)
+		}
+	} else {
+		log.Println("configuration unchanged: skipping cmake configure")
 	}
 
 	cargs = []string{"cmake", "--build", runner.BuildDir}
@@ -248,22 +267,19 @@ func makeCmakeFile(runner Runner) []string {
 //
 //----------------------------------------------------------------------------
 
-// Read the cache
+// writeCmakeFile writes CMakeLists.txt unless it already has this content. A
+// rewrite would update its timestamp, and Ninja would then configure again.
 func writeCmakeFile(cmake []string, pwd string) error {
 	afile := path.Join(pwd, "CMakeLists.txt")
+	content := strings.Join(cmake, "")
 
-	f, err := os.Create(afile)
-	if err != nil {
+	if old, err := os.ReadFile(afile); err == nil && string(old) == content {
+		return nil
+	}
+	if err := os.WriteFile(afile, []byte(content), 0o666); err != nil {
 		return fmt.Errorf("writeCmakeFile() | error = %w", err)
 	}
-
-	defer f.Close()
-
-	for _, line := range cmake {
-		_, err = f.WriteString(line)
-	}
-
-	return err
+	return nil
 }
 
 //----------------------------------------------------------------------------
@@ -272,11 +288,13 @@ func writeCmakeFile(cmake []string, pwd string) error {
 
 // Forward output directly and return the actual subprocess error. Passing err
 // by value to a goroutine previously discarded build and execution failures.
+// qmode marks CMake steps, whose output goes to the log.
 func runRunCmd(cargs []string, qmode bool) error {
 	cmd := exec.Command(cargs[0], cargs[1:]...)
 	cmd.Env = runtimeEnv()
 	cmd.Stdin = os.Stdin
 	if qmode {
+		cmd.Env = buildEnv()
 		cmd.Stdout = log.Writer()
 	} else {
 		cmd.Stdout = os.Stdout

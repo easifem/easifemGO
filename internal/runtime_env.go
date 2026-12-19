@@ -2,6 +2,7 @@
 package internal
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -63,9 +64,22 @@ func selectedEnvironment(base []string, libDirs []string) []string {
 	return append(env, prefix+strings.Join(dirs, string(os.PathListSeparator)))
 }
 
-// runtimeEnv is the environment for commands launched by `run` and `test`.
+// runtimeEnv is the environment for programs launched by `run` and `test`.
 func runtimeEnv() []string {
 	return selectedEnvironment(os.Environ(), easifem_cache.LD_LIBRARY_PATH)
+}
+
+// buildEnv is the environment for the CMake configure and build steps of `run`
+// and `test`; nil inherits the current one. On macOS the linker ignores
+// DYLD_LIBRARY_PATH, while every compiler process would search all its
+// directories, which nearly doubles the configuration time. Elsewhere GNU ld
+// can use LD_LIBRARY_PATH to find indirect shared libraries, so the selected
+// environment must still precede the libraries exported by the shell.
+func buildEnv() []string {
+	if runtime.GOOS == "darwin" {
+		return nil
+	}
+	return runtimeEnv()
 }
 
 //----------------------------------------------------------------------------
@@ -99,6 +113,40 @@ func envStampChanged(buildDir, stamp string) bool {
 func writeEnvStamp(buildDir, stamp string) error {
 	if err := os.WriteFile(filepath.Join(buildDir, easifem_env_stamp_file), []byte(stamp), 0o644); err != nil {
 		return fmt.Errorf("write environment stamp: %w", err)
+	}
+	return nil
+}
+
+// easifem_configure_stamp_file records the last successful configuration of an
+// `easifem run` build directory, so that an identical one can be skipped.
+const easifem_configure_stamp_file = ".easifem-configure"
+
+func configureStamp(cargs []string, cmakeLists string) string {
+	return fmt.Sprintf("command = %q\nCMakeLists.txt = sha256:%x\n", cargs, sha256.Sum256([]byte(cmakeLists)))
+}
+
+// configureUpToDate reports whether buildDir still holds the configuration
+// described by stamp. Anything missing or unreadable means it does not.
+func configureUpToDate(buildDir, stamp string) bool {
+	for _, name := range []string{"CMakeCache.txt", "build.ninja"} {
+		if _, err := os.Stat(filepath.Join(buildDir, name)); err != nil {
+			return false
+		}
+	}
+	old, err := os.ReadFile(filepath.Join(buildDir, easifem_configure_stamp_file))
+	return err == nil && string(old) == stamp
+}
+
+func writeConfigureStamp(buildDir, stamp string) error {
+	if err := os.WriteFile(filepath.Join(buildDir, easifem_configure_stamp_file), []byte(stamp), 0o644); err != nil {
+		return fmt.Errorf("write configure stamp: %w", err)
+	}
+	return nil
+}
+
+func removeConfigureStamp(buildDir string) error {
+	if err := os.Remove(filepath.Join(buildDir, easifem_configure_stamp_file)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove configure stamp: %w", err)
 	}
 	return nil
 }

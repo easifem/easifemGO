@@ -111,14 +111,14 @@ func (e exampleTestExecutor) Build(ctx context.Context, test testrunner.Test, ou
 	if compiler != "" {
 		args = append(args, "-DCMAKE_Fortran_COMPILER:FILEPATH="+compiler)
 	}
-	if err := testCommand(ctx, test.Dir, out, args...); err != nil {
+	if err := testCommand(ctx, test.Dir, buildEnv(), out, args...); err != nil {
 		return program, err
 	}
 	args = []string{"cmake", "--build", buildDir, "--target", runner.TargetName}
 	if e.rebuild || runner.ReBuild {
 		args = append(args, "--clean-first")
 	}
-	if err := testCommand(ctx, test.Dir, out, args...); err != nil {
+	if err := testCommand(ctx, test.Dir, buildEnv(), out, args...); err != nil {
 		return program, err
 	}
 	executable := filepath.Join(buildDir, runner.TargetName)
@@ -134,14 +134,14 @@ func (e exampleTestExecutor) Build(ctx context.Context, test testrunner.Test, ou
 }
 
 func (e exampleTestExecutor) Execute(ctx context.Context, program testrunner.Program, out io.Writer) error {
-	return testCommand(ctx, program.Dir, out, program.Path)
+	return testCommand(ctx, program.Dir, runtimeEnv(), out, program.Path)
 }
 
-func testCommand(ctx context.Context, dir string, out io.Writer, args ...string) error {
+func testCommand(ctx context.Context, dir string, env []string, out io.Writer, args ...string) error {
 	if _, err := fmt.Fprintf(out, "command: %q\nworking directory: %s\n", args, dir); err != nil {
 		return err
 	}
-	return testrunner.RunCommandEnv(ctx, dir, runtimeEnv(), out, nil, args...)
+	return testrunner.RunCommandEnv(ctx, dir, env, out, nil, args...)
 }
 
 func expandTestPath(base, path string) (string, error) {
