@@ -20,12 +20,18 @@ func newTestCmd() *cobra.Command {
 	var filters []string
 	var logDir, jsonPath string
 	var timeout time.Duration
+	var parallel int
 	cmd := &cobra.Command{
 		Use:   "test [directory]",
 		Short: "Build and run standalone Fortran examples, keeping per-test logs",
 		Long: `Discover *_test_*.F90/.f90 programs and run each from its source directory.
-Tests run sequentially with isolated CMake build directories. Only test
-executables are compiled; installed EASIFEM libraries are not rebuilt.
+Each test has an isolated CMake build directory. Only test executables are
+compiled; installed EASIFEM libraries are not rebuilt.
+
+Tests run one at a time unless --parallel N is given, which builds and runs up
+to N tests at once, including tests in the same directory. Parallel tests must
+be independent: they must not write the same files. Results are printed as
+tests finish; the JSON report keeps the sorted order.
 
 PASS requires successful execution and passing Test_Method/TAP checks.
 Programs without checks are NOCHECK and make the command fail unless
@@ -34,7 +40,7 @@ if execution is interrupted. Existing CLI configuration is still required.`,
 		Args:          cobra.MaximumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Example:       "  easifem test ./src/modules/FEDOF/examples\n  easifem test ./src/modules --recursive --filter 'DG*' --json results.json\n  easifem test ./examples --list",
+		Example:       "  easifem test ./src/modules/FEDOF/examples\n  easifem test ./src/modules --recursive --filter 'DG*' --json results.json\n  easifem test ./examples --parallel 4\n  easifem test ./examples --list",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root := "."
 			if len(args) == 1 {
@@ -42,6 +48,9 @@ if execution is interrupted. Existing CLI configuration is still required.`,
 			}
 			if timeout < 0 {
 				return fmt.Errorf("--timeout must be nonnegative")
+			}
+			if parallel < 1 {
+				return fmt.Errorf("--parallel must be at least 1")
 			}
 			if list && jsonPath != "" {
 				return fmt.Errorf("--list and --json cannot be combined")
@@ -65,7 +74,7 @@ if execution is interrupted. Existing CLI configuration is still required.`,
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			summary, runErr := testrunner.Run(ctx, tests, exampleTestExecutor{rebuild: rebuild}, testrunner.Options{
-				LogDir: logDir, Timeout: timeout, FailFast: failFast, AllowNoCheck: allowNoCheck,
+				LogDir: logDir, Timeout: timeout, Parallel: parallel, FailFast: failFast, AllowNoCheck: allowNoCheck,
 				OnResult: func(result testrunner.Result) error { return testrunner.PrintResult(out, result) },
 			})
 			var reportErr error
@@ -91,7 +100,8 @@ if execution is interrupted. Existing CLI configuration is still required.`,
 	flags.StringVar(&logDir, "logdir", "", "Parent for a unique log directory (default: system temporary directory)")
 	flags.StringVar(&jsonPath, "json", "", "Write a versioned JSON report to this .json file")
 	flags.DurationVar(&timeout, "timeout", 0, "Per-test build plus execution timeout; zero means unlimited")
-	flags.BoolVar(&failFast, "fail-fast", false, "Stop after the first unsuccessful program")
+	flags.IntVar(&parallel, "parallel", 1, "Maximum number of tests to build and run at the same time")
+	flags.BoolVar(&failFast, "fail-fast", false, "Start no more programs after the first unsuccessful one")
 	flags.BoolVar(&rebuild, "rebuild", false, "Clean only each test's isolated build before compiling it")
 	flags.BoolVar(&allowNoCheck, "allow-no-check", false, "Accept successful programs that report no checks (still labelled NOCHECK)")
 	return cmd
