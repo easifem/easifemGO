@@ -155,6 +155,24 @@ Default is "all"
 
 const easifem_clean_intro = "clean the build directory,  keep source code."
 
+const easifem_uninstall_intro = `Remove packages: their build and install directories, and their source
+directory when 'easifem install' downloaded it.
+
+The command lists what it will remove and what it keeps, then asks for
+confirmation. A source directory is kept when 'easifem install' did not create
+it (it has no download marker, for example a local checkout or a source
+downloaded before markers existed) or when it is a Git checkout with local
+changes.
+
+--force removes without asking and also removes kept source directories, so it
+can delete a local checkout with unpushed work. Paths equal to or containing
+the current directory are always refused.
+
+Examples:
+  easifem uninstall lis
+  easifem uninstall extpkgs
+  easifem uninstall lis --force`
+
 const (
 	easifem_config_dir       = "easifem"
 	easifem_config_name      = "easifem"

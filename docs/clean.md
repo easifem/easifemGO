@@ -25,6 +25,9 @@ Safety checks, applied to both paths before either is removed:
 `extpkgs` uses the environment's `extpkgs` list when the configuration sets
 one; otherwise it selects every active plugin with `isExtPkg = true`.
 
+To also remove a downloaded source directory, with a confirmation prompt, use
+[`easifem uninstall`](uninstall.md).
+
 `clean` is rarely the right fix for a failing example: it removes the installed
 library too. To get a fresh build of one example, use `easifem run --rebuild`
 or `easifem test --rebuild` instead.

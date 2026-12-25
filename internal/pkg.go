@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path"
 	"reflect"
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/BurntSushi/toml"
 	getter "github.com/hashicorp/go-getter/v2"
@@ -140,7 +142,7 @@ func PkgInstall(pkg *Pkg, pwd string) (err error) {
 	output := newLibraryOutput(pkg.Name, pkg.BuildDir, "install")
 	defer func() { output.finish(err) }()
 	if !noDownload {
-		if err := pkgDownloadPkgWithOutput(pkg.Url, pkg.SourceDir, pwd, output); err != nil {
+		if err := pkgFetchSource(pkg, pwd, output); err != nil {
 			return err
 		}
 	}
@@ -347,6 +349,50 @@ func PkgMakeFromViper(name string) (*Pkg, error) {
 //----------------------------------------------------------------------------
 //                                                            PkgDownloadPkg
 //----------------------------------------------------------------------------
+
+// pkgFetchSource downloads or updates a package's source. A directory that
+// did not exist before is marked as downloaded, so `easifem uninstall` may
+// remove it later. An existing Git checkout first refreshes origin/HEAD:
+// go-getter updates the branch that origin/HEAD named at clone time, which
+// fails once upstream renames its default branch (for example master → main).
+func pkgFetchSource(pkg *Pkg, pwd string, output *libraryOutput) error {
+	_, statErr := os.Stat(pkg.SourceDir)
+	existed := statErr == nil
+	if existed && isGitCheckout(pkg.SourceDir) {
+		refreshGitOriginHead(pkg.SourceDir)
+	}
+	if err := pkgDownloadPkgWithOutput(pkg.Url, pkg.SourceDir, pwd, output); err != nil {
+		if existed {
+			return fmt.Errorf("%w\n  the existing source in %s could not be updated (local changes, or upstream history or default branch changed?).\n  Fix it with git, or remove the directory (`easifem uninstall %s` removes it if easifem downloaded it) and install again", err, pkg.SourceDir, pkg.Name)
+		}
+		return err
+	}
+	if !existed {
+		return writeSourceMarker(pkg.SourceDir, pkg.Url)
+	}
+	return nil
+}
+
+// refreshGitOriginHead points origin/HEAD at the remote's current default
+// branch. It is best effort: on failure go-getter's update runs as before and
+// reports its own error.
+func refreshGitOriginHead(dir string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	for _, args := range [][]string{
+		{"git", "fetch", "--quiet", "origin"},
+		{"git", "remote", "set-head", "origin", "--auto"},
+	} {
+		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+		cmd.Dir = dir
+		if output, err := cmd.CombinedOutput(); err != nil {
+			if verbose && !quiet {
+				log.Printf("[log] :: pkg.go | refreshGitOriginHead() %s: %v: %s", strings.Join(args, " "), err, output)
+			}
+			return
+		}
+	}
+}
 
 // Download the package
 func pkgDownloadPkg(url, source_dir, pwd string) error {
