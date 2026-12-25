@@ -10,6 +10,7 @@
 | `internal/pkg.go`                       | Plugin loading and defaults, download, CMake/make install stages, cache and Fish file.  |
 | `internal/dev.go`, `internal/install.go` | `dev` and `install` commands, including the `easifem`/`extpkgs` groups.               |
 | `internal/clean.go`                     | `clean` command and its path-safety checks.                                             |
+| `internal/uninstall.go`                 | `uninstall` command, confirmation prompt and source download markers.                   |
 | `internal/build_output.go`              | `dev`/`install` dashboard, stage logs, colors and non-interactive output.               |
 | `internal/install_progress_tracking.go` | Download byte-progress adapter for go-getter.                                           |
 | `internal/spinner.go`                   | Bubble Tea spinner component.                                                           |

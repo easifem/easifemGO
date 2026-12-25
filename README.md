@@ -64,7 +64,7 @@ the examples to use your changes.
   `runner.toml`, generated files and troubleshooting.
 - Commands: [`dev`](docs/dev.md), [`install`](docs/install.md),
   [`run`](docs/run.md), [`test`](docs/test.md), [`clean`](docs/clean.md),
-  [`lint`](docs/lint.md), [`setenv`](docs/setenv.md).
+  [`uninstall`](docs/uninstall.md), [`lint`](docs/lint.md), [`setenv`](docs/setenv.md).
 - [Library progress and logs](docs/library-progress.md): the `dev`/`install`
   dashboard and build logs.
 

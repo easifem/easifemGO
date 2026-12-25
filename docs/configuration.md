@@ -85,7 +85,7 @@ Define `base` and any external libraries the same way.
 | `isActive`                            | Default `true`. Inactive packages are skipped by every command and left out of the cache.                        |
 | `isExtPkg`                            | Default `false`. `true` adds the package to the `extpkgs` group.                                                 |
 | `sourceDir`, `buildDir`, `installDir` | If omitted: `<name>.<key>` in the main configuration, else `<environment dir>/<name>`.                           |
-| `git` / `url`                         | Download source for `easifem install` (without `--no-download`).                                                 |
+| `git` / `url`                         | Download source for `easifem install` (without `--no-download`); append `?ref=<branch>` to pin a branch or tag.   |
 | `buildSystem`                         | `cmake` (default) or `make`; other values make `install` fail. See [install](install.md#stages).                |
 | `buildType`                           | If omitted: `<name>.buildType`, else `<environment>.buildType`, else `Release`. Used by `install`; `easifem dev` always builds `Debug`. |
 | `buildSharedLibs`, `buildStaticLibs`  | Passed to CMake as `BUILD_SHARED_LIBS`/`BUILD_STATIC_LIBS`. If omitted: `<name>.<key>`, else `<environment>.<key>`, else `false`. An explicit `false` in the plugin is kept. |

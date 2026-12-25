@@ -17,6 +17,7 @@ given) `easifemvar.fish` next to the main configuration. So even a command that 
 | `easifem run filename [flags]`            | Build and run one program in the current directory.           | [run](run.md)              |
 | `easifem test [directory] [flags]`        | Discover, build and run standalone test programs.             | [test](test.md)            |
 | `easifem clean pkgname...`                | **Delete** package build and install directories.             | [clean](clean.md)          |
+| `easifem uninstall pkgname...`            | Delete build, install and downloaded source, after asking.    | [uninstall](uninstall.md)  |
 | `easifem lint filename`                   | Compile one file with strict diagnostic flags.                | [lint](lint.md)            |
 | `easifem setenv`                          | Print help; it does not write configuration.                  | [setenv](setenv.md)        |
 | `easifem version`                         | Print the CLI release version.                                | [below](#easifem-version)  |

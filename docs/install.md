@@ -21,6 +21,16 @@ easifem --quiet install extpkgs
    (using go-getter, so Git and archive URLs work). Skipped with
    `--no-download`; use that flag when building sources you have edited
    locally.
+   - A new `sourceDir` gets a download marker, so
+     [`easifem uninstall`](uninstall.md) may remove it later.
+   - An existing Git `sourceDir` is updated instead of cloned. The CLI first
+     runs `git fetch origin` and `git remote set-head origin --auto`, so the
+     update follows the remote's current default branch even after a rename
+     such as `master` → `main`. Pin a branch or tag with `?ref=`, for example
+     `git = 'github.com/easifem/lis.git?ref=main'`.
+   - If the update fails (local changes, rewritten upstream history), the
+     error names the source directory: fix it with git, or remove it and
+     install again.
 2. **Configure, Build, Install** — depends on the plugin's `buildSystem`:
    - `cmake` (default): `cmake -G Ninja` with the plugin's build type,
      shared/static settings, installed prefixes of registered packages and
